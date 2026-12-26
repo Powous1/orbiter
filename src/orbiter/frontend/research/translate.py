@@ -1,0 +1,1 @@
+from prediction.globs.prediction import Procrastination_Model

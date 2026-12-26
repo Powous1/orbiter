@@ -1,0 +1,1 @@
+#just simple rule based ai to help introduce the person to the app and find what kind of person they are
