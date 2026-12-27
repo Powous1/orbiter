@@ -16,11 +16,7 @@ class comparisons:
     label:str
     actual:str
     est:str
-@dataclass
-class Report:
-    reporting:EDAReport
-    min_delay:float
-    day_delay:float
+
 DataSource = str | Path | pd.DataFrame
 
 
@@ -42,14 +38,14 @@ def last_n_months(df, months, date_col="Date", now=None):
     return result
 
 class EDAReport:
-    METRICS = ["Procrastination_Mins", "Focus_Level", "Is_Completed"]
+    METRICS = ["Procrastination_Mins", "Sleep_Hours","Focus_Level", "Is_Completed"]
     GROUPS = ["Profile","Day_Of_Week", "Fatigue_Level", "Energy_Level", "Difficulty"]
-    def __int__(self,df:pd.DataFrame,min_rows=34):
+    def __init__(self,df:pd.DataFrame,min_rows=34):
         if not isinstance(df,pd.DataFrame):
-            raise TypeError
+            raise TypeError("No data frame was passed")
         data= df.copy()
-        if ["Unnamed: 0", "index"] in data.columns:
-            data = data.drop(columns=['Unnamed: 0','index'], errors="ignore").copy()
+        # if ["Unnamed: 0", "index"] in data.columns:
+        #     data = data.drop(columns=['Unnamed: 0', 'index'], errors="ignore").copy()
         if "Is_Completed" in data.columns:
             data["Is_Completed"] = data["Is_Completed"].astype(str).str.lower().map(
                     {"true": 1, "1": 1, "1.0": 1, "yes": 1,
@@ -58,16 +54,17 @@ class EDAReport:
         self.min_rows = min_rows
         self.tables = {}
         self.skipped = {}
-
-
-    def classeda(self,target:str,base1:str,
-                    base2:str="TaskType",min_rows=34)->pd.DataFrame:
+    def classeda(self, target: str, base1: str,
+                base2: str = "TaskType", min_rows: int = 34) -> pd.DataFrame:
         if self.df is None:
             raise ValueError("No dataframe to conduct classic eda")
-        if len(self.df)<min_rows:
-            raise ValueError("insufficient rows to condcut proper eda")
-        df = self.df[target].apply(pd.to_numeric,errors="coerce")
-        return df.groupby([base1,base2])[target].agg(["sum","count"])
+        if len(self.df) < min_rows:
+            raise ValueError("insufficient rows to conduct proper eda")
+        
+        df = self.df.copy()
+        df[target] = pd.to_numeric(df[target], errors="coerce")
+        return df.groupby([base1, base2])[target].agg(["sum", "count"])
+
     def report(self):
         for group in self.GROUPS:
             for metric in self.METRICS:
@@ -78,14 +75,22 @@ class EDAReport:
                 except(KeyError,ValueError) as e:
                     self.skipped[(group, metric)] = str(e)
         return self
-
+    
+@dataclass
+class Report:
+    reporting:EDAReport
+    min_delay:float
+    day_delay:float
 class findout:
     COMPARE={"mins": comparisons(label="Min_Ratio",actual='Actual_Duration_Mins', est='Est_Duration_Mins'),
              "days": comparisons(label="Day_Ratio",actual='Actual_Duration_Days',
                                 est='Estimated_Duration_Days')}
-    def __init__(self,df:None|pd.DataFrame,months:int =12 ,
-                 current_time: datetime | None = None,user_id=str|None):
-        if user_id is not None:
+    def __init__(self,
+                 df:None|pd.DataFrame=None,
+                 months:int =12 ,
+                 current_time: datetime | None = None,
+                 user_id:str|None= None):
+        if df is not None and user_id is not None:
             df =df[df['Participant_ID']==user_id]
         self.df=df
         self.user_id=None
@@ -115,7 +120,7 @@ class findout:
         if not items:
             raise ValueError("There needs to be at least one instance of a dataset object")
 
-        dfs = [cls._check(s) for s in items]
+        dfs = [cls.safe(s) for s in items]
         combined = pd.concat(dfs, ignore_index=True)
         if "Description" in combined.columns:
             combined = combined.drop_duplicates(subset=["Description"])
@@ -131,6 +136,7 @@ class findout:
             return df[df['Participant_ID']==user_id]
         else:
          return df 
+    
     @staticmethod
     def ratioed(df:pd.DataFrame,actual:str,est:str,min_rows=5,default_ratio=1.2)->float:
         data = df[[actual,est]].apply(pd.to_numeric,errors="coerce")
@@ -164,7 +170,7 @@ class findout:
         
     def reportit(self)->Report:
         df = self.filterdf(self.months,self.user_id,)
-        report=EDAReport(df).build()
+        report=EDAReport(df).report()
         delay_ratios=self.grabratios(df)
         return Report(reporting=report,min_delay=delay_ratios['Min_Ratio'],
                       day_delay=delay_ratios['Day_Ratio'])
