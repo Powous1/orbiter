@@ -1,6 +1,6 @@
 from sklearn.base import clone,is_classifier
 from common.config import Model,predictors
-from backend.optimizer.historical.archae import last_n_months
+from backend.optimizer.historical.archae import DatasetLoader
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score,mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.base import BaseEstimator,clone
@@ -29,35 +29,35 @@ class MegaMind:
             self.data_dir= DATA_DIR / "bootup_data"
         else:
             self.data_dir= DATA_DIR/ "finished_tasks"
-    @staticmethod
-    def _check(source:DataSource)-> pd.DataFrame:
-        if isinstance(source,pd.DataFrame):
-            return source
-        path = Path(source)
-        return pd.read_csv(path)
+    # @staticmethod
+    # def _check(source:DataSource)-> pd.DataFrame:
+    #     if isinstance(source,pd.DataFrame):
+    #         return source
+    #     path = Path(source)
+    #     return pd.read_csv(path)
 
-    @classmethod
-    def combine(cls, source: DataSource | Iterable[DataSource]) -> pd.DataFrame:
-        if isinstance(source, (str, Path, pd.DataFrame)) or not isinstance(source, Iterable):
-            raw_items = [source]
-        else:
-            raw_items = list(source)
+    # @classmethod
+    # def combine(cls, source: DataSource | Iterable[DataSource]) -> pd.DataFrame:
+    #     if isinstance(source, (str, Path, pd.DataFrame)) or not isinstance(source, Iterable):
+    #         raw_items = [source]
+    #     else:
+    #         raw_items = list(source)
 
-        items = []
-        for item in raw_items:
-            if isinstance(item, (str, Path)) and Path(item).is_dir():
-                items.extend(Path(item).glob("*.csv"))
-            else:
-                items.append(item)
+    #     items = []
+    #     for item in raw_items:
+    #         if isinstance(item, (str, Path)) and Path(item).is_dir():
+    #             items.extend(Path(item).glob("*.csv"))
+    #         else:
+    #             items.append(item)
 
-        if not items:
-            raise ValueError("There needs to be at least one instance of a dataset object")
+    #     if not items:
+    #         raise ValueError("There needs to be at least one instance of a dataset object")
 
-        dfs = [cls._check(s) for s in items]
-        combined = pd.concat(dfs, ignore_index=True)
-        if "Description" in combined.columns:
-            combined = combined.drop_duplicates(subset=["Description"])
-        return combined
+    #     dfs = [cls._check(s) for s in items]
+    #     combined = pd.concat(dfs, ignore_index=True)
+    #     if "Description" in combined.columns:
+    #         combined = combined.drop_duplicates(subset=["Description"])
+    #     return combined
 
     def _embed(self,df:pd.DataFrame)->pd.DataFrame:
         df =df.copy()
@@ -134,7 +134,7 @@ class MegaMind:
 
 
     def search(self,index:str,):
-        df = self.combine(self.data_dir)
+        df = DatasetLoader.combine(self.data_dir)
         if index in ["procrastination","completion"]:
             return self.compproc(index,df)
         else:

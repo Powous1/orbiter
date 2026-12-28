@@ -1,10 +1,13 @@
 import pandas as pd
 import numpy as np
+import sqlite3
+import warnings
 from collections.abc import Iterable
+from contextlib import closing
 from pathlib import Path
 from dataclasses import dataclass
 from datetime import datetime
-import warnings
+
 
 # from collections import defaultdict
 MAIN_DIR=Path(__file__).resolve()
@@ -17,7 +20,87 @@ class comparisons:
     actual:str
     est:str
 
-DataSource = str | Path | pd.DataFrame
+DataSource = str | Path | bytes | pd.DataFrame
+
+SQLITE_EXTS = {".db", ".sqlite", ".sqlite3"}
+READERS = {
+    ".csv": pd.read_csv,
+    ".tsv": lambda p: pd.read_csv(p, sep="\t"),
+    ".json": pd.read_json,
+    ".jsonl": lambda p: pd.read_json(p, lines=True),
+    ".parquet": pd.read_parquet,
+    ".feather": pd.read_feather,
+    ".xlsx": lambda p: _concat(pd.read_excel(p, sheet_name=None).values()),
+}
+SUPPORTED = SQLITE_EXTS | READERS.keys()
+
+
+def _concat(frames):
+    frames = list(frames)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def _read_tables(conn, table=None):
+    """Read one table, or every table stacked together."""
+    names = [r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' "
+        "AND name NOT LIKE 'sqlite_%'")]
+    if table is not None:
+        if table not in names:
+            raise ValueError(f"Table not found: {table}")
+        names = [table]
+    quoted = ('"' + n.replace('"', '""') + '"' for n in names)
+    return _concat(pd.read_sql_query(f"SELECT * FROM {q}", conn) for q in quoted)
+
+
+class DatasetLoader:
+    @staticmethod
+    def safe(source: DataSource, table: str | None = None) -> pd.DataFrame:
+        if isinstance(source, pd.DataFrame):
+            return source
+
+        if isinstance(source, bytes):  # in-memory SQLite db (Python 3.11+)
+            with closing(sqlite3.connect(":memory:")) as conn:
+                conn.deserialize(source)
+                return _read_tables(conn, table)
+
+        path = Path(source)
+        ext = path.suffix.lower()
+        if ext in SQLITE_EXTS:
+            uri = path.resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as conn:
+                return _read_tables(conn, table)
+        if ext in READERS:
+            return READERS[ext](path)
+        raise ValueError(f"Unsupported file type: {path.name}")
+
+    @classmethod
+    def combine(cls, source: DataSource | Iterable[DataSource],
+                table: str | None = None) -> pd.DataFrame:
+        single = (str, Path, bytes, pd.DataFrame)
+        if isinstance(source, single) or not isinstance(source, Iterable):
+            raw_items = [source]
+        else:
+            raw_items = list(source)
+
+        items = []
+        for item in raw_items:
+            if isinstance(item, (str, Path)) and Path(item).is_dir():
+                items.extend(sorted(
+                    p for p in Path(item).iterdir()
+                    if p.is_file() and p.suffix.lower() in SUPPORTED))
+            else:
+                items.append(item)
+
+        if not items:
+            raise ValueError("There needs to be at least one instance of a dataset object")
+
+        combined = _concat(cls.safe(s, table) for s in items)
+        if "Description" in combined.columns:
+            # Keep rows with no Description instead of treating them as duplicates
+            col = combined["Description"]
+            combined = combined[col.isna() | ~col.duplicated()].reset_index(drop=True)
+        return combined
 
 
 def last_n_months(df, months, date_col="Date", now=None):
@@ -105,38 +188,10 @@ class findout:
         self.months=months
         self.now= current_time
         self.ratio=[]
-    @staticmethod
-    def safe(source:DataSource)-> pd.DataFrame:
-            if isinstance(source,pd.DataFrame):
-                return source
-            path = Path(source)
-            return pd.read_csv(path)
-    @classmethod
-    def combine(cls, source: DataSource | Iterable[DataSource]) -> pd.DataFrame:
-        if isinstance(source, (str, Path, pd.DataFrame)) or not isinstance(source, Iterable):
-            raw_items = [source]
-        else:
-            raw_items = list(source)
-
-        items = []
-        for item in raw_items:
-            if isinstance(item, (str, Path)) and Path(item).is_dir():
-                items.extend(Path(item).glob("*.csv"))
-            else:
-                items.append(item)
-
-        if not items:
-            raise ValueError("There needs to be at least one instance of a dataset object")
-
-        dfs = [cls.safe(s) for s in items]
-        combined = pd.concat(dfs, ignore_index=True)
-        if "Description" in combined.columns:
-            combined = combined.drop_duplicates(subset=["Description"])
-        return combined
 
     def filterdf(self,months:int,user_id:None|str)->pd.DataFrame:
         if self.df is None:
-            self.df = self.combine(DATA_DIR)
+            self.df = DatasetLoader.combine(DATA_DIR)
         # if df is None:
         #     raise ValueError("Insufficient Amount of data to parse")
         df = last_n_months(df=self.df,months=months,now=self.now)

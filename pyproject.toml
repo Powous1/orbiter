@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orbiter"
+version = "0.1.0"
+description = "Task prediction, Z3 scheduling optimizer, and UI for Orbiter"
+readme = "README.md"
+requires-python = ">=3.10"
+
+# Core dependencies (sqlite3 is omitted because it's built into Python)
+dependencies = [
+    "numpy",
+    "pandas",
+    "seaborn",
+    "matplotlib",
+    "scikit-learn",
+    "sentence-transformers",
+    "tqdm==4.70.1",
+    "z3-solver",
+    "tkcalendar",
+]
+
+# Optional extras for packages you aren't sure about yet
+[project.optional-dependencies]
+ai = [
+    "dspy",
+    "openai",
+]
+web = [
+    "flask",
+]
+build = [
+    "pyinstaller",
+]
+all = [
+    "orbiter[ai,web,build]",
+]
+
+# Terminal commands (adjust module:function paths to match your repo)
+[project.scripts]
+orbiter = "orbiter.main:main"
+
+[project.gui-scripts]
+orbiter-legacy = "orbiter.legacy_ui:launch"
+
+# Configure package discovery (assumes src/orbiter/ layout)
+[tool.setuptools.packages.find]
+where = ["src"]

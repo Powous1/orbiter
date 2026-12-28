@@ -4,10 +4,15 @@ from typing import Literal,Optional
 import math
 import re
 @dataclass
-class Report:
-    profile:str
-    # optimal:
-
+class Profile:
+    profile:Literal['Student','Disciplined', 'Chronic Procrastinator',
+                     'Busy Worker','Perfectionist'] = "Student"
+    id: str 
+    name:str
+    sleep:float|None=8
+    life_event_context: Literal['Normal Routine', 'Holiday/Vacation', 
+                        'Exam/Project Crunch'] = "Normal Routine"
+    
 
 @dataclass
 class Task:
@@ -19,6 +24,7 @@ class Task:
     urg: int
     est_mins: int
     due_date: date
+    is_completed:bool
     profile: Literal['Student','Disciplined', 'Chronic Procrastinator',
                      'Busy Worker','Perfectionist'] = "Student"
     
@@ -28,6 +34,7 @@ class Task:
     task_type: Literal['Work', 'Study', 
                        'Reading', 'Meeting', 'Composing'] = "Work"
     difficulty: int | None = None
+    act_mins: int = 0.0
     est_procrastination_mins: float = 0.0
     act_procrastination_mins: float = 0.0
     

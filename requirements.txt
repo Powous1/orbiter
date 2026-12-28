@@ -7,8 +7,8 @@ sentence-transformers
 tqdm==4.70.1
 sqlite3
 z3-solver
+tkcalendar
 ##dspy idk if these will be added
 ##openai 
 ##flask
 ##pyinstaller
-s
