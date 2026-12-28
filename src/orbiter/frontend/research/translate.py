@@ -1,1 +1,1 @@
-from prediction.globs.prediction import Procrastination_Model
+from backend.prediction.globs.prediction import Procrastination_Model

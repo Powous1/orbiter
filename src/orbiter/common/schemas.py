@@ -29,6 +29,7 @@ class Task:
                        'Reading', 'Meeting', 'Composing'] = "Work"
     difficulty: int | None = None
     est_procrastination_mins: float = 0.0
+    act_procrastination_mins: float = 0.0
     
     '''this is for week planner to check to filter whether these tasks fit the '''
 

@@ -1,6 +1,6 @@
 from sklearn.base import clone,is_classifier
 from common.config import Model,predictors
-from optimizer.historical.archae import last_n_months
+from backend.optimizer.historical.archae import last_n_months
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score,mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.base import BaseEstimator,clone
@@ -23,8 +23,12 @@ DataSource = str | Path | pd.DataFrame
 
 
 class MegaMind:
-    def __init__(self,embedding_model,)->None:
+    def __init__(self,embedding_model,new_user:bool)->None:
         self.embedder:SentenceTransformer= embedding_model
+        if new_user is True:
+            self.data_dir= DATA_DIR / "bootup_data"
+        else:
+            self.data_dir= DATA_DIR/ "finished_tasks"
     @staticmethod
     def _check(source:DataSource)-> pd.DataFrame:
         if isinstance(source,pd.DataFrame):
@@ -130,7 +134,7 @@ class MegaMind:
 
 
     def search(self,index:str,):
-        df = self.combine(DATA_DIR)
+        df = self.combine(self.data_dir)
         if index in ["procrastination","completion"]:
             return self.compproc(index,df)
         else:

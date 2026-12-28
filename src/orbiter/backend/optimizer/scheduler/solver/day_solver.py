@@ -1,4 +1,4 @@
-from z3 import Int, Bool, Or, And, Implies, Optimize, sat
+from z3 import Int, Bool, Or, And, Implies, Optimize, sat, is_true
 from typing import Optional, Literal
 from dataclasses import dataclass
 from common.schemas import Task,ScheduledItem
@@ -41,7 +41,7 @@ class day_planner:
             end_vars[t.task_id]=end
             scheduled_vars[t.task_id]=is_sched
             break_vars[t.task_id]=brk
-            diff_val= int(t.difficulty)
+            diff_val = int(t.difficulty) if t.difficulty is not None else 5
             opt.add(end==start+ t.est_mins)
             opt.add(And(brk >= self.min_break_mins, brk <= self.max_break_mins))
             fits_in_slot = Or([
@@ -68,33 +68,33 @@ class day_planner:
                 opt.add_soft(
                     And(is_sched, end <= self.morning_cutoff_mins)
                 )
-        # for i in range(len(jobs)):
-        #     for j in range(i + 1, len(jobs)):
-        #         t1, t2 = jobs[i], jobs[j]
-        #         both = And(scheduled_vars[t1.task_id], scheduled_vars[t2.task_id])
-        #         gap_enforced = Or(
-        #             end_vars[t1.task_id] + break_vars[t1.task_id] <= start_vars[t2.id],
-        #             end_vars[t2.tast_id] + break_vars[t2.task_id] <= start_vars[t1.id],
-        #         )
-        #         opt.add(Implies(both, gap_enforced))
+        # Hard rule: scheduled tasks never overlap, and the break is respected
+        for i, t1 in enumerate(jobs):
+            for t2 in jobs[i + 1:]:
+                a, b = t1.task_id, t2.task_id
+                opt.add(Implies(
+                    And(scheduled_vars[a], scheduled_vars[b]),
+                    Or(end_vars[a] + break_vars[a] <= start_vars[b],
+                       end_vars[b] + break_vars[b] <= start_vars[a]),
+                ))
 
-        # Hard rule: Task dependencies (using task.id)
-        # for before_id, after_id in (dependencies or []):
-        #     if before_id in scheduled_vars and after_id in scheduled_vars:
-        #         both = And(scheduled_vars[before_id], scheduled_vars[after_id])
-        #         opt.add(Implies(
-        #             both,
-        #             end_vars[before_id] + break_vars[before_id] <= start_vars[after_id]
-        #         ))
+        # Hard rule: a task needs its prerequisite done first
+        for before_id, after_id in (dependencies or []):
+            if before_id in scheduled_vars and after_id in scheduled_vars:
+                opt.add(Implies(
+                    scheduled_vars[after_id],
+                    And(scheduled_vars[before_id],
+                        end_vars[before_id] + break_vars[before_id] <= start_vars[after_id]),
+                ))
+
         status = opt.check()
-        if status == sat:
-            model = opt.model()
-        else:
-            print(f"Cannot get model, solver status is: {status}") 
+        if status != sat:
+            return {"status": str(status), "scheduled": [], "unscheduled": list(jobs)}
+        model = opt.model()
         scheduled: list[ScheduledItem] = []
         unscheduled: list[Task] = []
         for t in jobs: 
-            if model.evaluate(scheduled_vars[t.task_id]):
+            if is_true(model.evaluate(scheduled_vars[t.task_id])):
                 scheduled.append(ScheduledItem(
                     task=t,
                     start_mins=model[start_vars[t.task_id]].as_long(),
@@ -106,5 +106,3 @@ class day_planner:
 
         scheduled.sort(key=lambda item: item.start_mins)
         return {"status": "sat", "scheduled": scheduled, "unscheduled": unscheduled}
-        
-    

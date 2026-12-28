@@ -38,8 +38,9 @@ def last_n_months(df, months, date_col="Date", now=None):
     return result
 
 class EDAReport:
+    '''metrics and groups probably need to be removed from being hardcoded to allow flexibility'''
     METRICS = ["Procrastination_Mins", "Sleep_Hours","Focus_Level", "Is_Completed"]
-    GROUPS = ["Profile","Day_Of_Week", "Fatigue_Level", "Energy_Level", "Difficulty"]
+    GROUPS = ["Profile","Month","Day_Of_Week", "Fatigue_Level", "Energy_Level", "Difficulty"]
     def __init__(self,df:pd.DataFrame,min_rows=34):
         if not isinstance(df,pd.DataFrame):
             raise TypeError("No data frame was passed")
@@ -62,8 +63,15 @@ class EDAReport:
             raise ValueError("insufficient rows to conduct proper eda")
         
         df = self.df.copy()
-        df[target] = pd.to_numeric(df[target], errors="coerce")
-        return df.groupby([base1, base2])[target].agg(["sum", "count"])
+        if base1 ==  "Month":
+            df['Date'] = pd.to_datetime(df['Date'])
+            df['Month'] = df['Date'].dt.month_name()
+            df[target] = pd.to_numeric(df[target], errors="coerce")
+            return df.groupby("Month")[target].agg(["sum", "mean"])
+
+        else:
+            df[target] = pd.to_numeric(df[target], errors="coerce")
+            return df.groupby([base1, base2])[target].agg(["sum", "count"])
 
     def report(self):
         for group in self.GROUPS:
@@ -126,7 +134,7 @@ class findout:
             combined = combined.drop_duplicates(subset=["Description"])
         return combined
 
-    def filterdf(self,months:int,user_id:None|int)->pd.DataFrame:
+    def filterdf(self,months:int,user_id:None|str)->pd.DataFrame:
         if self.df is None:
             self.df = self.combine(DATA_DIR)
         # if df is None:
