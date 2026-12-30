@@ -1,4 +1,7 @@
 1.ipynb
 2.ipynb
 notmain.py
+sample.py
 backend/prediction/local_model
+frontend/legacy
+frontend/research/profilemaker.py

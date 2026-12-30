@@ -1,6 +1,6 @@
 ## 🛰️🛰️ Orbiter
 
-![Planet Saturn icon](./images/pngtree-planet-saturn-icon-isolated-on-abstract-background-png-image_1751906.jpg)
+<img src="./images/logo2.png" alt="MEME" width="400">
 
 #### Personal Comment From @Powous
 ### This is my own personal project inspired by a school club group assignment, It is a scheduling optimizer that frees up decisions on task scheduling from the user to its own local ML models and Satisfiability Modulo Theories (SMT) solver. It is not only a case study for students to learn how Mathematical Models work and App Development, but is geat for personal uses and optimizing your own schedule.

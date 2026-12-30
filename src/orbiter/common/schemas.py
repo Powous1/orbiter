@@ -5,11 +5,12 @@ import math
 import re
 @dataclass
 class Profile:
-    profile:Literal['Student','Disciplined', 'Chronic Procrastinator',
-                     'Busy Worker','Perfectionist'] = "Student"
+
     id: str 
     name:str
     sleep:float|None=8
+    profile:Literal['Student','Disciplined', 'Chronic Procrastinator',
+                     'Busy Worker','Perfectionist'] = "Student"
     life_event_context: Literal['Normal Routine', 'Holiday/Vacation', 
                         'Exam/Project Crunch'] = "Normal Routine"
     
@@ -115,5 +116,3 @@ class ScheduledItem:
     @staticmethod
     def _fmt(mins: int) -> str:
         return f"{mins // 60:02d}:{mins % 60:02d}"
-
-

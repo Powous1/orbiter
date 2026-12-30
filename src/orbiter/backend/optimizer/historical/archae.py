@@ -191,7 +191,7 @@ class findout:
 
     def filterdf(self,months:int,user_id:None|str)->pd.DataFrame:
         if self.df is None:
-            self.df = DatasetLoader.combine(DATA_DIR)
+            self.df = DatasetLoader.combine(DATA_DIR/"bootup_data")
         # if df is None:
         #     raise ValueError("Insufficient Amount of data to parse")
         df = last_n_months(df=self.df,months=months,now=self.now)

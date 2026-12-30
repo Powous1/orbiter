@@ -22,17 +22,49 @@ def _date_for(day_name: str, week_start: date) -> date:
     return week_start + timedelta(days=(weekday - week_start.weekday()) % 7)
 
 
+def _pick_candidates(
+    remaining: list[Task],
+    slots: list[tuple[int, int]],
+    day_date: date,
+    dependencies: Optional[list[tuple[int, int]]],
+    limit: int,
+) -> list[Task]:
+    """Highest priority tasks that fit in a slot and aren't blocked by a prerequisite."""
+    longest = max(end - start for start, end in slots)
+    ranked = sorted(
+        (t for t in remaining if t.est_mins <= longest),
+        key=lambda t: t.compute_priority_weight(today=day_date),
+        reverse=True,
+    )
+    pending = {t.task_id for t in remaining}
+    picked: list[Task] = []
+    chosen: set[int] = set()
+    for t in ranked:
+        if len(picked) == limit:
+            break
+        # a prerequisite must be finished already or be offered on the same day
+        blocked = any(
+            after == t.task_id and before in pending and before not in chosen
+            for before, after in (dependencies or [])
+        )
+        if not blocked:
+            picked.append(t)
+            chosen.add(t.task_id)
+    return picked
+
+
 def optimize_week(
     tasks: list[Task],
     scores: pd.DataFrame,  # index: weekday names, column: "total"
     week_start: Optional[date] = None,
     sensitivity: int = 15,  # cost per extra slot: higher means fewer slots
     max_slots: int = 8,
-    dependencies: Optional[list[tuple[str, str]]] = None,
+    dependencies: Optional[list[tuple[int, int]]] = None,  # (before task_id, after task_id)
     time_windows: Optional[dict] = None,  # minutes of day, applied on any day
     week_options: Optional[dict] = None,  # slot_mins, day_start, day_end, lunch, gap
     day_options: Optional[dict] = None,   # min_break_mins, max_break_mins, ...
     timeout_ms: int = 12000,              # per day
+    max_candidates: int = 8,              # tasks offered to the day solver at once
 ) -> dict:
     week_start = week_start or date.today()
 
@@ -52,19 +84,23 @@ def optimize_week(
         (_date_for(day, week_start), day, slots) for day, (_, slots) in free
     )
 
-    remaining = list(tasks)
+    remaining = [t for t in tasks if not t.is_completed]
     days = []
     for day_date, day_name, slots in dated:
         result = {"status": "skipped", "scheduled": [], "unscheduled": remaining}
         if slots and remaining:
             planner = day_planner(slots, schedule_date=day_date, **(day_options or {}))
+            picked = _pick_candidates(
+                remaining, slots, day_date, dependencies, max_candidates
+            )
             result = planner.plan(
-                remaining,
+                picked,
                 timeout_ms=timeout_ms,
                 dependencies=dependencies,
                 time_windows=time_windows,
             )
-        remaining = result["unscheduled"]
+        done = {item.task.task_id for item in result["scheduled"]}
+        remaining = [t for t in remaining if t.task_id not in done]
         days.append({
             "day": day_name,
             "date": day_date,

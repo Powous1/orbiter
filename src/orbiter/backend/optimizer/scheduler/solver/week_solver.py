@@ -13,8 +13,7 @@ for each day for the day level planner'''
 
 class week_planner:
     def __init__(self,sensitivity:int):
-        self.cost:int=None|sensitivity
-        self.
+        self.cost:int|None=sensitivity
         self.slots={}
 
 
@@ -31,15 +30,16 @@ class week_planner:
         return 
 
     def week_schedule(self,slot_mins:int=180, day_start:int=540, day_end:int=1260,
-                  lunch:tuple | list[tuple]=(720, 780), gap=30
+                  breaks:tuple | list[tuple]=(720, 780), gap=30,timeout_ms:int=1500
                   ) -> list[list[str | list[int | list[tuple[int, int]]]]]:
         week = []
-        for number, (day, n) in enumerate(self.slots.items(), start=1):
+        for number, (day, n) in enumerate(self.slots.items(), start=1,):
             opt = Optimize()
+            opt.set("timeout",timeout_ms)
             starts = [Int(f"{day}_{i}") for i in range(n)]
             for i, s in enumerate(starts):
                 opt.add(s >= day_start, s + slot_mins <= day_end, s % 30 == 0)
-                opt.add(Or(s + slot_mins <= lunch[0], s >= lunch[1]))
+                opt.add(Or(s + slot_mins <= breaks[0], s >= breaks[1]))
                 if i:
                     opt.add(s >= starts[i - 1] + slot_mins + gap)
             if starts:
