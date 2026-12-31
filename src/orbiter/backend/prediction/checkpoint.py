@@ -4,8 +4,8 @@ from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
-MODEL_CACHE_DIR = (BASE_DIR / "local_model").resolve()
-MODEL_NAME = "static-retrieval-mrl-en-v1"
+MODEL_CACHE_DIR = BASE_DIR / "local_model"
+MODEL_NAME = "sentence-transformers/static-retrieval-mrl-en-v1"
 
 @lru_cache(maxsize=1)
 def load_embedder() -> SentenceTransformer:
@@ -13,11 +13,11 @@ def load_embedder() -> SentenceTransformer:
         raise FileNotFoundError(f"Local model directory not found: {MODEL_CACHE_DIR}")
 
     return SentenceTransformer(
-        MODEL_NAME,
-        cache_folder=str(MODEL_CACHE_DIR),
+        str(MODEL_CACHE_DIR),
         device="cpu",
         local_files_only=True,
     )
+
 # embedder= load_embedder()
 # mmind= MegaMind(embedding_model=embedder)
 # pml= Procrastination_model()

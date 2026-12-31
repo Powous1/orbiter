@@ -36,7 +36,7 @@ class Model:
 predictors= {
     "procrastination": Model(features=['Profile','Day_Of_Week','Life_Event_Context','TaskType','Sleep_Hours','Difficulty','Energy_Level',
                                         'Fatigue_Level','Mood_Label','Motivation','Est_Duration_Mins','Assignment_Scope','Deadline_Urgency','Estimated_Duration_Days'],filename="procrastination.pkl",
-                             target='Procrastination_Mins',model=lambda: _tabular(LinearRegression())),
+                             target='Predicted_Procrastination_Mins',model=lambda: _tabular(LinearRegression())),
     "difficulty": Model(features=['Description'],filename="difficulty.pkl",
                         target='Difficulty',model=make_pipeline(StandardScaler(),RidgeCV(alphas=np.logspace(-2, 3, 50)))),
     "tasktype": Model(features=['Description'],filename="tasktype.pkl",
@@ -45,7 +45,7 @@ predictors= {
                                             'Est_Duration_Mins','Assignment_Scope','Deadline_Urgency','Estimated_Duration_Days','Predicted_Procrastination_Mins'],filename="completion.pkl",
                                  target='Is_Completed',model=lambda: _tabular(LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42))),
     "delay": Model(features=['Profile','Day_Of_Week','Life_Event_Context','TaskType','Sleep_Hours','Difficulty','Energy_Level',
-                             'Fatigue_Level','Mood_Label','Motivation','Est_Duration_Mins','Assignment_Scope','Deadline_Urgency','Estimated_Duration_Days','Procrastination_Mins'],filename="completion.pkl",
+                             'Fatigue_Level','Mood_Label','Motivation','Est_Duration_Mins','Assignment_Scope','Deadline_Urgency','Estimated_Duration_Days','Predicted_Procrastination_Mins'],filename="completion.pkl",
                         target='delay',model=lambda: _tabular(LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42))),
          
 }

@@ -1,5 +1,6 @@
 from backend.prediction.globs.prediction import Procrastination_Model
 from backend.prediction.train.trainer import MegaMind
+from backend.prediction.checkpoint import load_embedder
 from backend.optimizer.checkpoint import schedule_week
 from common.schemas import Profile,Task
 from dataclasses import asdict
@@ -13,7 +14,7 @@ import sqlite3
 MAIN_DIR=Path(__file__).resolve()
 MAIN2_DIR=MAIN_DIR.parent.parent.parent
 DATA_DIR= MAIN2_DIR/"backend/data/unfinished_tasks"
-
+embedder=load_embedder()
 # class GeneralController:
 #     '''class of all functions'''
 
@@ -52,8 +53,13 @@ DATA_DIR= MAIN2_DIR/"backend/data/unfinished_tasks"
 #                 db_path.unlink()
 
 #         return dataframes
-#     @staticmethod
-#     def 
+
+#     '''The user chooses the timeframe (which is set on default as a year ago if no input is given,
+#     if the user is new then it will use premade dataset to setup,
+#     model_index only has these options )'''
+   
+    
+
 
 def _get_db_path( data_dir: Path = DATA_DIR, db_name: str = "tasks_box.db") -> Path:
         """Ensures the directory exists and returns the full database file path."""
@@ -62,50 +68,54 @@ def _get_db_path( data_dir: Path = DATA_DIR, db_name: str = "tasks_box.db") -> P
 
 class CreateorDeleteTask:
     '''This create useable functions for the ui side to quickly create, delete, and save tasks'''
-    def __init__(self,person:Profile,threshold:float):
+    def __init__(self,person:Profile,threshold:float,new_user:bool):
         self.profile= person.profile
         self.id = person.id
         self.name= person.name
         self.sleep = person.sleep
-        self.pm= Procrastination_Model()
+        self.pm= Procrastination_Model(embedding_model=embedder)
         self.life_event_context= person.life_event_context
         self.threshold = threshold
-    @property
-    def threshold(self) -> float:
-        return self._threshold
+        self.retrain=MegaMind(embedding_model=embedder,new_user=new_user)
+        @property
+        def threshold(self) -> float:
+            return self._threshold
 
-    @threshold.setter
-    def threshold(self, value: float) -> None:
-        if not isinstance(value, float):
-            raise TypeError("threshold must be a float.")
-        if not (0.0 <= value < 1.0):
-            raise ValueError("threshold must be between 0.00 and 0.99.")
-        
-        # Ensure at most 2 decimal places (e.g., 0.25 passes, 0.255 fails)
-        if round(value, 2) != value:
-            raise ValueError("threshold must only have up to 2 decimal places (0.xx).")
-        
-        self._threshold = value
+        @threshold.setter
+        def threshold(self, value: float) -> None:
+            if not isinstance(value, float):
+                raise TypeError("threshold must be a float.")
+            if not (0.0 <= value < 1.0):
+                raise ValueError("threshold must be between 0.00 and 0.99.")
+            
+            # Ensure at most 2 decimal places (e.g., 0.25 passes, 0.255 fails)
+            if round(value, 2) != value:
+                raise ValueError("threshold must only have up to 2 decimal places (0.xx).")
+            
+            self._threshold = value
     def suggest(self,desc:str):
         if len(desc.split()) <= 11:
             raise ValueError("Description must be longer than 11 words.")
+        vocab={ 0:'Meeting', 1:'Study', 2:'Reading', 3:'Work' }
+        tasktype,difficulty=self.pm.suggest(desc)
+        tasktype= vocab.get(tasktype.item, "Work")
         
-        return self.pm.suggest(desc)
-    def attach_profile(func):
-        @wraps(func)
-        def wrapper(self, task: Task, *args, **kwargs):
-            task.profile = self.profile
-            task.id = self.id
-            task.sleep = self.sleep
-            task.life_event_context = self.life_event_context
-            return func(self, task, *args, **kwargs)
-        return wrapper
+        return tasktype,difficulty.item()
+    # def attach_profile(func):
+    #     @wraps(func)
+    #     def wrapper(self, task: Task, *args, **kwargs):
+    #         task.profile = self.profile
+    #         task.id = self.id
+    #         task.sleep = self.sleep
+    #         task.life_event_context = self.life_event_context
+    #         return func(self, task, *args, **kwargs)
+    #     return wrapper
 
-    @attach_profile
+    # @attach_profile
     def task_maker(self, task: Task, task_diff: tuple[str, float]):
-        task = self.pm.predict(task=task, task_diff=task_diff)
+        task = self.pm.predict_procrastination(task=task, task_diff=task_diff)
         likelihood = self.pm.predict_completion(task)
-        return None if likelihood >= self.threshold else task
+        return None if likelihood <= self.threshold else task
     
 
     
@@ -124,9 +134,15 @@ class CreateorDeleteTask:
         with sqlite3.connect(db_path) as conn:
             cursor = conn.execute("DELETE FROM tasks WHERE task_id = ?;", (task_id,))
             return cursor.rowcount > 0
+    '''
+    if the user is new then it will use premade dataset to setup,
+    model_index only has these options completion, procrastination, tasktype,difficulty )'''
 
 
-
+    def retrain_prediction_model(self,model_index:str, new_user:bool):
+        candidate=self.retrain.search(index=model_index)
+        self.retrain.approve(*candidate)
+        return 
 
 class TheSchedule:
     def __init__(self,user_id:float|None=None
