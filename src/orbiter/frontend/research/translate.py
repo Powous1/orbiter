@@ -98,7 +98,7 @@ class CreateorDeleteTask:
             raise ValueError("Description must be longer than 11 words.")
         vocab={ 0:'Meeting', 1:'Study', 2:'Reading', 3:'Work' }
         tasktype,difficulty=self.pm.suggest(desc)
-        tasktype= vocab.get(tasktype.item, "Work")
+        tasktype= vocab.get(tasktype.item(), "Work")
         
         return tasktype,difficulty.item()
     # def attach_profile(func):

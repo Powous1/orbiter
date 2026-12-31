@@ -46,7 +46,7 @@ The `backend` and `common` packages have their own dependencies, which aren't li
 From the project's top folder:
 
 ```bash
-python -m frontend.legacy.checkpoint_legacy
+python -m orbiter.src.orbiter.main
 ```
 
 The user profile is set at the bottom of `checkpoint_legacy.py`. Change it to your own details.
@@ -74,6 +74,4 @@ Rows that repeat an earlier `Description` are removed.
 
 ## Known limitations
 
-- The predicted task type always shows "Work". To fix it, change `tasktype.item` to `tasktype.item()` in `translate.py`.
 - Tasks still waiting to be scheduled are lost when you close the app.
-- The interface has been tested only with stand-ins for `backend` and `common`, not the real models or scheduler.
